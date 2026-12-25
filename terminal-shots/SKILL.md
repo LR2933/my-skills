@@ -1,6 +1,6 @@
 ---
 name: terminal-shots
-description: 在 X11/XWayland 桌面通过 xterm 窗口复刻用户真实终端环境（Shell、提示符、路径、配色、字体与语言）逐条键入命令并抓取实机终端截图（支持 vim/gdb 等全屏 TUI），附步骤映射 README。需要真实窗口抓拍或把操作过程截下来插进实验报告时使用；若只需无头批量渲染终端输出，可由 lab-report-builder 的 scripts/term.py 处理。
+description: 在后台 Xvfb 虚拟屏（或回退 X11/XWayland 桌面）通过 xterm 窗口复刻用户真实终端环境（Shell、提示符、路径、配色、字体与语言）逐条键入命令并抓取实机终端截图（支持 vim/gdb 等全屏 TUI），附步骤映射 README。需要真实窗口抓拍或把操作过程截下来插进实验报告时使用；若只需无头批量渲染终端输出，可由 lab-report-builder 的 scripts/term.py 处理。
 ---
 
 # 实机终端截图（terminal-shots）
@@ -21,30 +21,59 @@ description: 在 X11/XWayland 桌面通过 xterm 窗口复刻用户真实终端�
 
 ```bash
 echo "DISPLAY=$DISPLAY  SESSION=$XDG_SESSION_TYPE"
-for c in xterm xdotool import convert identify tmux; do printf "%-8s " "$c"; command -v "$c" || echo "(缺)"; done
+for c in xterm xdotool import convert identify tmux Xvfb xrdb; do printf "%-8s " "$c"; command -v "$c" || echo "(缺)"; done
 SKILL_DIR="$HOME/.agents/skills/terminal-shots"   # 实际路径按安装位置调整
 bash "$SKILL_DIR/scripts/detect_terminal.sh"
 ```
 
-| 依赖 | 安装包（Debian/Ubuntu） |
-|---|---|
-| `xterm` | `sudo apt install xterm` |
-| `xdotool` | `sudo apt install xdotool` |
-| `tmux` | `sudo apt install tmux` |
-| `import` / `convert` / `identify` | `sudo apt install imagemagick` |
+| 依赖 | 安装包（Debian/Ubuntu） | 必要性 |
+|---|---|---|
+| `xterm` | `sudo apt install xterm` | 必需 |
+| `xdotool` | `sudo apt install xdotool` | 必需 |
+| `tmux` | `sudo apt install tmux` | 必需 |
+| `import` / `convert` / `identify` | `sudo apt install imagemagick` | 必需 |
+| `Xvfb` | `sudo apt install xvfb` | 推荐（后台静默抓拍，不弹窗不打扰用户；未装时回退真实 `$DISPLAY`） |
+| `xrdb` | `sudo apt install x11-xserver-utils` | 推荐（在 `Xvfb` 内同步真实 `Xft.dpi`） |
 
-若 `TERM_SOURCE=fallback`，说明未自动读到终端配置，开工前向用户确认期望的背景、前景与字体；若步骤需要 `sudo`，也提前确认权限或密码，避免中途阻塞。
+若 `TERM_SOURCE=fallback`，说明未自动读到终端配置，开工前向用户确认期望的背景、前景与字体；若 `Xvfb` 缺失，提前说明将回退到真实桌面弹窗抓拍（建议用户安装 `xvfb`）；若步骤需要 `sudo`，也提前确认权限或密码，避免中途阻塞。
 
-**完成标准**：6 个命令均可用，`$DISPLAY` 已确认，`detect_terminal.sh` 输出的 Shell、语言、字体与配色已核对（必要时已和用户确认）。
+**完成标准**：必需的 6 个命令均可用，已确认抓拍模式（`Xvfb` 静默 / 真实 `$DISPLAY`），`detect_terminal.sh` 输出的 Shell、语言、字体与配色已核对（必要时已和用户确认）。
 
 ### 2. 启动还原真实终端的隔离会话
 
-`detect_terminal.sh` 会自动读取 Ghostty、Kitty、Alacritty、Xresources 或 GNOME Terminal 的配色、16 色调色板、字体与字号，并探测用户真实默认 Shell 与 `LANG`（仅读取样式项，不接触凭据）。用 `xterm -name labshot` 配合 `--pid` / `--classname` 定位窗口，避免被 Shell 的 OSC 标题序列干扰。
+`detect_terminal.sh` 会自动读取 Ghostty、Kitty、Alacritty、Xresources 或 GNOME Terminal 的配色、16 色调色板、字体与字号，并探测用户真实默认 Shell 与 `LANG`（仅读取样式项，不接触凭据）。**先在真实 `$DISPLAY` 上完成探测，再切到 `Xvfb` 虚拟屏启动 `xterm`**——这样既能继承真实 DPI/配色，又完全不弹窗、不抢焦点、不打扰用户工作。
+
+可通过 `USE_XVFB` 控制模式：`auto`（默认，有 `Xvfb` 就静默抓拍，无则回退真实 `$DISPLAY`）、`1`（强制 `Xvfb`）、`0`（强制真实 `$DISPLAY`）。
 
 ```bash
-export DISPLAY="${DISPLAY:-:1}"   # 替换为步骤 1 实测值
 SOCK=labshot
+USE_XVFB="${USE_XVFB:-auto}"
 eval "$(bash "$SKILL_DIR/scripts/detect_terminal.sh")"
+SHOT_DPI="${SHOT_DPI:-$XFT_DPI}"
+XVFB_PID=""
+
+if [[ "$USE_XVFB" != "0" ]] && command -v Xvfb >/dev/null 2>&1; then
+  for d in $(seq 99 120); do
+    if [[ ! -e "/tmp/.X${d}-lock" ]]; then DISP="$d"; break; fi
+  done
+  test -n "${DISP:-}" || { echo "无可用 Xvfb 显示编号"; exit 1; }
+  Xvfb ":$DISP" -screen 0 2560x2560x24 -nolisten tcp -dpi "$SHOT_DPI" >/dev/null 2>&1 &
+  XVFB_PID=$!
+  echo "$XVFB_PID" > /tmp/labshot_xvfb.pid
+  export DISPLAY=":$DISP"
+  sleep 0.5
+  kill -0 "$XVFB_PID" || { echo "Xvfb 启动失败"; exit 1; }
+  if command -v xrdb >/dev/null 2>&1; then
+    printf 'Xft.dpi: %s\n' "$SHOT_DPI" | xrdb -merge
+  fi
+  SHOT_MODE="Xvfb (:$DISP, ${SHOT_DPI}dpi)"
+elif [[ "$USE_XVFB" == "1" ]]; then
+  echo "未安装 Xvfb（sudo apt install xvfb）"; exit 1
+else
+  export DISPLAY="${DISPLAY:-:1}"   # 替换为步骤 1 实测值
+  SHOT_MODE="desktop ($DISPLAY)"
+fi
+echo "SHOT_MODE=$SHOT_MODE"
 
 PAL_ARGS=()
 for i in $(seq 0 15); do
@@ -83,7 +112,7 @@ echo "WIN=$WIN  PANE=$(tmux -L "$SOCK" display-message -p '#{pane_width}x#{pane_
 
 按需切换到实验目标目录后，提示符里的路径会随真实 Shell 规则自然更新。
 
-**完成标准**：`$WIN` 非空；窗口字体、背景、配色、提示符与路径显示方式和用户真实终端一致；无 tmux 状态栏；列数约 70–84 列便于阅读与排版。
+**完成标准**：`$WIN` 非空；若使用 `Xvfb` 则用户桌面无弹窗；窗口字体、背景、配色、提示符与路径显示方式和用户真实终端一致；无 tmux 状态栏；列数约 70–84 列便于阅读与排版。
 
 ### 3. 封装动作并拍样图
 
@@ -152,12 +181,16 @@ done
 ```bash
 tmux -L labshot kill-server 2>/dev/null || true
 xdotool search --classname '^labshot$' windowkill 2>/dev/null || true
+if [[ -f /tmp/labshot_xvfb.pid ]]; then
+  kill "$(cat /tmp/labshot_xvfb.pid)" 2>/dev/null || true
+  rm -f /tmp/labshot_xvfb.pid
+fi
 rm -f /tmp/_raw.png
 ```
 
-**完成标准**：`README.md` 与截图文件集合完全一致（无缺漏、无多余）；`labshot` 会话/窗口已关闭，临时文件已删除。
+**完成标准**：`README.md` 与截图文件集合完全一致（无缺漏、无多余）；`labshot` 会话/窗口与 `Xvfb` 进程已关闭，临时文件已删除。
 
 ## 按需参考
 
-- 遇到窗口找不到、漏字、提示符颜色/图标异常、高 DPI 列数过少、深色主题误判空屏或敏感命令拦截时，读 [`references/pitfalls.md`](references/pitfalls.md)。
+- 遇到 `Xvfb` 截断/模糊/残留进程、窗口找不到、漏字、提示符颜色/图标异常、高 DPI 列数过少、深色主题误判空屏或敏感命令拦截时，读 [`references/pitfalls.md`](references/pitfalls.md)。
 - 查常见教材环境**等价替换**规则、目录示例或 `README.md` 模板时，读 [`references/delivery.md`](references/delivery.md)。

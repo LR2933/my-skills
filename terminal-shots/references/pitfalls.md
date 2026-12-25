@@ -4,6 +4,10 @@
 
 | 现象 | 原因 | 做法 |
 |---|---|---|
+| `Xvfb` 抓图底部被截断或报 `BadMatch` | 虚拟屏默认分辨率小于高 DPI 下的 `xterm` 窗口高度（如 192 DPI 40 行约 1728px） | 启动 `Xvfb` 时显式指定 `-screen 0 2560x2560x24` |
+| `Xvfb` 内文字偏小或不够锐利 | 新起 `Xvfb` 默认 `96 DPI`，未继承桌面缩放 | 在真实 `$DISPLAY` 上先跑 `detect_terminal.sh` 取得 `XFT_DPI`，再传 `-dpi "$SHOT_DPI"` 并用 `xrdb -merge` 写入 `Xft.dpi` |
+| `Xvfb` 无窗口管理器导致 `windowactivate` 报错 | `Xvfb` 默认无 WM，不支持 `_NET_ACTIVE_WINDOW` | 默认 `send()` 使用 `tmux send-keys -l`，无需激活窗口 |
+| 退出后残留 `Xvfb` 进程或锁文件 | 未终止后台虚拟屏进程 | 启动时写入 `/tmp/labshot_xvfb.pid`，收尾按 PID `kill` 并删锁/临时文件 |
 | `xdotool search --name '^labshot$'` 找不到窗口 | 真实 Shell（如 oh-my-zsh/p10k/bashrc）会通过 OSC 序列覆写窗口标题 | 启动时加 `-name labshot`，改用 `xdotool search --pid "$XPID"` 或 `--classname '^labshot$'` 定位 |
 | 提示符图标方块/颜色发灰与真实终端不符 | 缺少 Nerd Font 或未启用 TrueColor | 用 `detect_terminal.sh` 读取真实终端字体与 16 色板，并给 `tmux` 配置 `default-terminal tmux-256color` 和 `terminal-features ',xterm-256color:RGB'` |
 | `detect_terminal.sh` 输出 `TERM_SOURCE=fallback` | 使用了脚本暂未覆盖的终端或未创建配置文件 | 手动传入 `TERM_FONT`、`TERM_FS`、`TERM_BG`、`TERM_FG`、`PAL_ARGS`，并与用户核对样图 |

@@ -5,7 +5,7 @@ description: 生成并排版可直接打印的中文课程实验报告 `.docx`�
 
 # 实验报告排版（lab-report-builder）
 
-技能自带可运行脚本（`assets/base.docx` 与 `cover_head.xml` 为**安徽理工大学计算机科学与工程学院**模板：`base.docx` 提供样式/主题/字体表和 `rId2` 校徽图，正文页眉文字由 `docxgen.py` 动态写入 `word/header1.xml`）。外部命令依赖：`soffice`、`pdfinfo`、`pdftotext`、`identify`/`convert`（ImageMagick）；默认实机截图委托给 `terminal-shots` 技能（需要 `$DISPLAY`、`xterm`、`xdotool`、`tmux`），无头兜底 `term.py` 另需 `google-chrome`。
+技能自带可运行脚本（`assets/base.docx` 与 `cover_head.xml` 为**安徽理工大学计算机科学与工程学院**模板：`base.docx` 提供样式/主题/字体表和 `rId2` 校徽图，正文页眉文字由 `docxgen.py` 动态写入 `word/header1.xml`）。外部命令依赖：`soffice`、`pdfinfo`、`pdftotext`、`identify`/`convert`（ImageMagick）；默认实机截图委托给 `terminal-shots` 技能（推荐 `Xvfb` 后台静默抓拍，另需 `xterm`、`xdotool`、`tmux`；无 `Xvfb` 时回退真实 `$DISPLAY`），无头兜底 `term.py` 另需 `google-chrome`。
 
 ```
 scripts/

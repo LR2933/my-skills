@@ -31,7 +31,7 @@
 | 项目 | 实际值 |
 |---|---|
 | 操作系统 | ... |
-| 终端外观 | xterm 复刻真实终端配置（来源：`<TERM_SOURCE>`，字体 `<TERM_FONT>` `<TERM_FS>`pt，背景 `<TERM_BG>` / 前景 `<TERM_FG>`） |
+| 终端外观 | xterm 复刻真实终端配置（抓拍模式：`<SHOT_MODE>`，来源：`<TERM_SOURCE>`，字体 `<TERM_FONT>` `<TERM_FS>`pt，背景 `<TERM_BG>` / 前景 `<TERM_FG>`） |
 | Shell | 真实默认 Shell（`<REAL_SHELL>`，加载用户原有提示符与路径规则） |
 | 语言环境 | `LANG=<REAL_LANG>` |
 | 当前用户 | ... |
