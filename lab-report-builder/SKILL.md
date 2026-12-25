@@ -5,13 +5,13 @@ description: 生成并排版可直接打印的中文课程实验报告 `.docx`�
 
 # 实验报告排版（lab-report-builder）
 
-技能自带可运行脚本（`assets/base.docx` 与 `cover_head.xml` 为**安徽理工大学计算机科学与工程学院**模板：`base.docx` 提供样式/主题/字体表和 `rId2` 校徽图，正文页眉文字由 `docxgen.py` 动态写入 `word/header1.xml`）。外部命令依赖：`soffice`、`pdfinfo`、`pdftotext`、`identify`/`convert`（ImageMagick）、`google-chrome`（仅 `term.py` 截图需要）。
+技能自带可运行脚本（`assets/base.docx` 与 `cover_head.xml` 为**安徽理工大学计算机科学与工程学院**模板：`base.docx` 提供样式/主题/字体表和 `rId2` 校徽图，正文页眉文字由 `docxgen.py` 动态写入 `word/header1.xml`）。外部命令依赖：`soffice`、`pdfinfo`、`pdftotext`、`identify`/`convert`（ImageMagick）；默认实机截图委托给 `terminal-shots` 技能（需要 `$DISPLAY`、`xterm`、`xdotool`、`tmux`），无头兜底 `term.py` 另需 `google-chrome`。
 
 ```
 scripts/
 ├── report.py      # 封面信息栏、页面边框与页眉、build()、src_range()、add_shot()
 ├── docxgen.py     # OOXML 生成：Doc（label/sub/text/lines/blank/code/image/table/save）
-├── term.py        # 伪终端跑命令 + 无头 Chrome 渲染深色终端截图
+├── term.py        # 无头/日志兜底：伪终端跑命令 + Chrome 渲染终端截图
 ├── fit_blank.py   # 迭代测量“实验总结”手写留白行数 + pixel_map() 区域字符图
 ├── summaries.py   # 生成同目录配套 txt 总结 + check_length()
 └── demo.py        # 冒烟测试：生成 2 页样张
@@ -30,7 +30,7 @@ scripts/
 | 决策点 | 分支 A | 分支 B |
 |---|---|---|
 | 模板来源 | 未另给模板且适用自带学校模板 → 直接用 `report.build()` | 用户另给 `.docx` 模板 → 以该文件为骨架解包修改，保留其原有排版、样式与文档结构，使内容与模板格式一致 |
-| 终端截图 | 批量脚本渲染（Ubuntu 深色主题） → `scripts/term.py` / `report.add_shot()` | 需要复刻真实终端、TUI 交互或**实机抓拍** → 改用 `terminal-shots` 技能 |
+| 终端截图 | 优先调用 `terminal-shots` 技能抓取真实终端样式 PNG（复刻 Shell/提示符/路径/配色/字体，支持 TUI）→ 用 `d.image()` 插图 | 无图形会话（无 `$DISPLAY`）或已有 `.txt` 会话日志 → 兜底用 `scripts/term.py` / `report.add_shot()`（Ubuntu 深色主题） |
 | 配套总结 | 需要独立手写抄写稿 → 执行步骤 7（`scripts/summaries.py`） | 用户明确不需要 → 跳过步骤 7 |
 
 ## 核心底线
@@ -89,7 +89,13 @@ build(make_report, "报告.docx", fields=[
 ### 3. 填入内容、代码与真实输出
 
 - 源码用 `src_range()` 截取函数级关键行；长输出先压缩（合并连续相同行、每个时间片一行、单行 ≤82 列）。
-- 截图分支 A：
+- **默认截图（`terminal-shots` 实机抓拍）**：按 `terminal-shots` 技能在真实终端样式的隔离 `xterm` 窗口中抓取 PNG（建议把截图集中存放在 `截图/` 目录并保留步骤映射），再通过 `d.image()` 插入报告（可按版面在 `9.4–14` cm 间调整宽度）：
+
+```python
+d.image("截图/2-1_sched.png", width_cm=11.0, caption="图 2-1  调度结果")
+```
+
+- **兜底截图（无 `$DISPLAY` 或已有 `.txt` 日志）**：仅在无图形会话或需重绘已有纯文本会话日志时使用 `term.py` / `report.add_shot()`：
 
 ```python
 import term
@@ -97,7 +103,7 @@ text = term.run_session(["gcc -Wall -o sched sched.c", ("./sched", 1.5)], cwd=SR
 term.render(text, "shot.png", title="user@ubuntu: ~/os-lab")
 ```
 
-或把已有真实会话日志交给 `report.add_shot(d, "out.txt", "2-1", "调度结果")`。若需真实终端样式的 `xterm` 实机窗口截图，切到 `terminal-shots` 技能。
+或把已有真实会话日志交给 `report.add_shot(d, "out.txt", "2-1", "调度结果")`。
 
 **完成标准**：每个实验的栏目按模板顺序填齐，所有代码/输出均为真实内容，受限未跑的步骤已在正文中注明原因。
 
