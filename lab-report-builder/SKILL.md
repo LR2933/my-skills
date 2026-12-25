@@ -30,7 +30,7 @@ scripts/
 | 决策点 | 分支 A | 分支 B |
 |---|---|---|
 | 模板来源 | 未另给模板且适用自带学校模板 → 直接用 `report.build()` | 用户另给 `.docx` 模板 → 以该文件为骨架解包修改，保留其原有排版、样式与文档结构，使内容与模板格式一致 |
-| 终端截图 | 批量脚本渲染（Ubuntu 深色主题） → `scripts/term.py` / `report.add_shot()` | 需要白底教材风、TUI 交互或**实机抓拍** → 改用 `terminal-shots` 技能 |
+| 终端截图 | 批量脚本渲染（Ubuntu 深色主题） → `scripts/term.py` / `report.add_shot()` | 需要复刻真实终端、TUI 交互或**实机抓拍** → 改用 `terminal-shots` 技能 |
 | 配套总结 | 需要独立手写抄写稿 → 执行步骤 7（`scripts/summaries.py`） | 用户明确不需要 → 跳过步骤 7 |
 
 ## 核心底线
@@ -97,7 +97,7 @@ text = term.run_session(["gcc -Wall -o sched sched.c", ("./sched", 1.5)], cwd=SR
 term.render(text, "shot.png", title="user@ubuntu: ~/os-lab")
 ```
 
-或把已有真实会话日志交给 `report.add_shot(d, "out.txt", "2-1", "调度结果")`。若需白底 `xterm` 实机窗口截图，切到 `terminal-shots` 技能。
+或把已有真实会话日志交给 `report.add_shot(d, "out.txt", "2-1", "调度结果")`。若需真实终端样式的 `xterm` 实机窗口截图，切到 `terminal-shots` 技能。
 
 **完成标准**：每个实验的栏目按模板顺序填齐，所有代码/输出均为真实内容，受限未跑的步骤已在正文中注明原因。
 

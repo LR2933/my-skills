@@ -22,7 +22,7 @@ description: 在 X11/XWayland 桌面通过 xterm 窗口复刻用户真实终端�
 ```bash
 echo "DISPLAY=$DISPLAY  SESSION=$XDG_SESSION_TYPE"
 for c in xterm xdotool import convert identify tmux; do printf "%-8s " "$c"; command -v "$c" || echo "(缺)"; done
-SKILL_DIR=/home/lr/.agents/skills/terminal-shots   # 实际路径按安装位置调整
+SKILL_DIR="$HOME/.agents/skills/terminal-shots"   # 实际路径按安装位置调整
 bash "$SKILL_DIR/scripts/detect_terminal.sh"
 ```
 
